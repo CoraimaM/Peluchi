@@ -4,6 +4,8 @@ Proyecto completo: **API REST con OAuth2 + JWT (FastAPI · PostgreSQL)** y **fro
 (HTML/CSS/JS puro) inspirado en el diseño de [miniso.es](https://www.miniso.es/) y
 [amordepeluche.com](https://amordepeluche.com/es/).
 
+Repositorio donde sigo trabajando: https://github.com/CoraimaM/Peluchi.git
+
 ---
 
 ## ✨ Características
