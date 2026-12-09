@@ -11,7 +11,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -85,6 +85,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# Caché: sin cabecera Cache-Control el navegador aplica caché heurística
+# (10 % de la edad del archivo) y tras un despliegue puede seguir mostrando
+# el frontend ANTIGUO. Con `no-cache` siempre revalida con ETag (respuesta
+# 304 barata) y los cambios se ven en cuanto se despliegan.
+@app.middleware("http")
+async def cache_revalida_siempre(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("Cache-Control", "no-cache")
+    return response
 
 # --------------------------------------------------------------------------
 # Rutas de la API
