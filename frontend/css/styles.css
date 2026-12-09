@@ -118,6 +118,7 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
 .search:focus-within { border-color: var(--rojo-suave); }
 .search input {
   flex: 1;
+  min-width: 0; /* permite encoger el campo en pantallas estrechas */
   border: 0;
   background: transparent;
   padding: 11px 20px;
@@ -791,6 +792,7 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
 .newsletter-form { display: flex; gap: 10px; flex: 1; max-width: 460px; }
 .newsletter-form input {
   flex: 1;
+  min-width: 0; /* sin esto el input no se encoge y la fila desborda en móvil */
   border: 0;
   border-radius: 999px;
   padding: 13px 20px;
