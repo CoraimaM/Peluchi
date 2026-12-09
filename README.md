@@ -273,6 +273,19 @@ python scripts/smoke_test.py
 python scripts/ui_test.py   # versión script (requiere Playwright)
 ```
 
+### Integración continua (GitHub Actions)
+
+En cada push y pull request a `main`, `.github/workflows/ci.yml` ejecuta
+dos trabajos en paralelo:
+
+| Trabajo | Qué comprueba |
+|---|---|
+| **Backend** | `pytest -m "not ui"` (API + anti-DDoS + estrés) y el test de humo de 51 comprobaciones contra un servidor Uvicorn real |
+| **Frontend** | `pytest -m ui`: recorrido completo con Chromium detectando errores de JavaScript, recursos estáticos rotos y fallos de interacción |
+
+El resultado aparece en la pestaña **Actions** del repositorio (y como
+checks en cada pull request).
+
 ---
 
 ## 🖼️ Capturas

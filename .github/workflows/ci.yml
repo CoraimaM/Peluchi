@@ -1,0 +1,81 @@
+# Integración continua: busca errores en backend y frontend en cada push/PR.
+#
+#   * backend  → tests de API, protección anti-DDoS (rate limit), estrés
+#                local y test de humo (51 comprobaciones de endpoints y
+#                páginas estáticas) contra un servidor Uvicorn real.
+#   * frontend → tests funcionales de navegador con Playwright/Chromium:
+#                recorrido completo de la tienda detectando errores de
+#                JavaScript, respuestas 4xx/5xx de recursos estáticos y
+#                fallos de interacción.
+name: CI — tests backend y frontend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:  # ejecución manual desde la pestaña Actions
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend — API, anti-DDoS, estrés y humo
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements.txt
+
+      # test_api (16) + test_ratelimit (9) + test_stress_local (2)
+      - name: Tests de API, rate limit y estrés
+        run: python -m pytest tests/ -m "not ui" -v
+
+      #Levanta un servidor real en :8000 y ejecuta las 51 comprobaciones
+      # de scripts/smoke_test.py (API + páginas del frontend).
+      - name: Test de humo (51 comprobaciones)
+        run: |
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 &
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8000/api/health; then break; fi
+            sleep 1
+          done
+          python scripts/smoke_test.py
+
+  frontend:
+    name: Frontend — tests funcionales (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install playwright
+
+      - name: Instalar Chromium (con dependencias del sistema)
+        run: python -m playwright install --with-deps chromium
+
+      # 14 tests: home, buscador, filtros, ficha, registro/login, carrito,
+      # checkout, panel admin, móvil y "sin errores de JavaScript".
+      - name: Tests funcionales de navegador
+        run: python -m pytest tests/ -m ui -v
