@@ -148,7 +148,17 @@ No hace falta tocar nada más: `app/config.py` convierte la URL de Render
 
 ### Auto-despliegue
 
-`autoDeploy: true`: cada `git push` a `main` vuelve a desplegar automáticamente.
+En **Settings → Deploy → Auto-Deploy** debe estar seleccionado **`On Commit`**:
+cada `git push` a `main` vuelve a desplegar automáticamente (1-3 min).
+
+> ⚠️ No uses `After CI Checks Pass`: si Render está conectado a un repo donde
+> los *checks* de GitHub Actions no se ejecutan (p. ej. repos privados de una
+> organización con Actions deshabilitado), Render espera un check que nunca
+> llega y **no despliega nada**. Con `On Commit` no depende de eso.
+
+Todas las respuestas envían `Cache-Control: no-cache`, así que tras cada
+despliegue los cambios se ven al instante en el navegador (revalidación con
+ETag, sin caché obsoleta ni `Ctrl+F5`).
 
 ---
 
@@ -256,9 +266,17 @@ python scripts/stress_test.py --target production
 python scripts/stress_test.py --target production --ddos
 ```
 
-El modo `--ddos` falla (exit 1) si no bloquea ninguna petición con `429`,
-si aparece algún `5xx` o si el servicio no responde tras el ataque. En
-local, `tests/test_stress_local.py` hace lo mismo vía pytest.
+El modo `--ddos` lanza una **ráfaga auto-dimensionada**: primero sondea el
+límite real de la categoría `auth` (40 req/min por IP) y ajusta el tamaño
+del ataque a `3 × (límite + 60)` peticiones (máx. 600), para que sirva igual
+con cualquier configuración de limitador. Falla (exit 1) si no bloquea
+ninguna petición con `429`, si hay más de un 10 % de fallos de red, si
+aparece algún `5xx` o si el servicio no responde tras el ataque. En local,
+`tests/test_stress_local.py` hace lo mismo vía pytest.
+
+Resultado en producción (`--target production --ddos`): ráfaga de 300
+peticiones → **61 × 429**, 0 × 5xx, 0 fallos de red y `/api/health` en 200
+tras el ataque.
 
 ### Test de humo
 
