@@ -18,11 +18,35 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.database import SessionLocal, init_db
+from app.ratelimit import RateLimitMiddleware
 from app.routers import admin, auth, cart, orders, products, users
 from app.seed import seed
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
+
+# ---------------------------------------------------------------------------
+# FastAPI serializa las respuestas de los endpoints SÍNCRONOS en el threadpool
+# (`serialize_response` -> `run_in_threadpool(field.validate)`). Bajo ráfagas de
+# peticiones eso provoca un deadlock: los hilos del threadpool quedan todos
+# ocupados por endpoints esperando una conexión del pool de BD, y la
+# serialización de las peticiones que ya terminaron (que siguen reteniendo su
+# conexión) espera un hilo libre que nunca llega. Se fuerza la validación en
+# línea, igual que FastAPI ya hace con los endpoints asíncronos: pydantic
+# valida en microsegundos y así ninguna petición espera un hilo del pool
+# mientras retiene una conexión de BD.
+import fastapi.routing as _fastapi_routing  # noqa: E402
+
+_orig_serialize_response = _fastapi_routing.serialize_response
+
+
+async def _serialize_response_inline(**kwargs):
+    kwargs["is_coroutine"] = True
+    return await _orig_serialize_response(**kwargs)
+
+
+_fastapi_routing.serialize_response = _serialize_response_inline
+# ---------------------------------------------------------------------------
 
 
 @asynccontextmanager
@@ -48,6 +72,11 @@ app = FastAPI(
     docs_url="/docs",
     openapi_url="/openapi.json",
 )
+
+# Protección anti-DDoS: limitación de peticiones por IP (429 + Retry-After).
+# Se añade ANTES que CORS para que las respuestas 429 también lleven sus
+# cabeceras (CORS queda como middleware exterior).
+app.add_middleware(RateLimitMiddleware)
 
 app.add_middleware(
     CORSMiddleware,

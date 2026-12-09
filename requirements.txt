@@ -13,4 +13,4 @@ itsdangerous>=2.1
 pytest>=8.0
 
 # --- Sólo desarrollo/testing (no necesarios en producción) ---
-# playwright>=1.45   # + `python -m playwright install chromium` para ui_test.py y screenshots.py
+# playwright>=1.45   # + `python -m playwright install chromium` para tests/test_functional_ui.py, ui_test.py y screenshots.py

@@ -23,8 +23,17 @@ class Base(DeclarativeBase):
     """Base declarativa de todos los modelos ORM."""
 
 
-def get_db():
-    """Dependencia de FastAPI que proporciona una sesión de BD por petición."""
+async def get_db():
+    """Dependencia de FastAPI que proporciona una sesión de BD por petición.
+
+    Es un generador *asíncrono* a propósito: FastAPI ejecuta la limpieza de los
+    generadores síncronos en el threadpool de trabajo (`contextmanager_in_threadpool`),
+    donde compite por hilos con los propios endpoints. Bajo una ráfaga de peticiones,
+    esa limpieza (`db.close()`) podía quedar encolada detrás de endpoints bloqueados
+    esperando una conexión del pool: nadie liberaba conexiones y todo se bloqueaba
+    (deadlock). Como generador asíncrono la limpieza corre en el event loop y las
+    conexiones vuelven al pool en cuanto termina cada petición.
+    """
     db = SessionLocal()
     try:
         yield db

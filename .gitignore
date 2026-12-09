@@ -12,3 +12,4 @@ __pycache__/
 *.log
 Thumbnails/
 desktop.ini
+.pytest_cache_local/

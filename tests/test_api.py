@@ -11,8 +11,10 @@ import os
 import tempfile
 from pathlib import Path
 
-# La BD de tests debe configurarse ANTES de importar la app
-os.environ["DATABASE_URL"] = f"sqlite:///{Path(tempfile.gettempdir()) / 'peluchi_test.db'}"
+# La BD de tests debe configurarse ANTES de importar la app.
+# tests/conftest.py ya fija una BD temporal nueva por sesión; esto solo
+# aporta un valor por defecto si se ejecuta el archivo de forma aislada.
+os.environ.setdefault("DATABASE_URL", f"sqlite:///{Path(tempfile.gettempdir()) / 'peluchi_test.db'}")
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

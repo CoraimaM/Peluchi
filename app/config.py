@@ -49,6 +49,18 @@ class Settings(BaseSettings):
     admin_email: str = "admin@peluchi.es"
     admin_password: str = "admin1234"
 
+    # Protección anti-DDoS / anti-fuerza bruta (ver app/ratelimit.py)
+    rate_limit_enabled: bool = True
+    rate_limit_window_seconds: int = 60
+    rate_limit_max_requests: int = 500        # /api/* por IP y ventana
+    rate_limit_auth_max_requests: int = 40    # login, registro, refresh y OAuth
+    rate_limit_static_max_requests: int = 2000  # frontend y estáticos
+    # True detrás de un proxy de confianza (Render) para leer la IP real
+    # desde X-Forwarded-For; en local se usa la IP TCP.
+    rate_limit_trust_xff: bool = False
+    # Rutas que nunca consumen cuota (health checks / monitorización)
+    rate_limit_exempt_paths: str = "/api/health"
+
     @field_validator("database_url", mode="before")
     @classmethod
     def _use_psycopg_driver(cls, value: str) -> str:
@@ -89,6 +101,10 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def rate_limit_exempt_list(self) -> list[str]:
+        return [p.strip() for p in self.rate_limit_exempt_paths.split(",") if p.strip()]
 
     @property
     def github_enabled(self) -> bool:

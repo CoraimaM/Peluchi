@@ -214,15 +214,59 @@ No hace falta tocar nada más: `app/config.py` convierte la URL de Render
 
 ## 🧪 Tests
 
+La suite completa (`python -m pytest tests/`) reúne **41 tests**: unitarios de
+API, **funcionales de navegador (Playwright)**, **anti-DDoS** y **estrés**.
+
 ```powershell
-# 1) Tests unitarios de API (SQLite temporal, no toca PostgreSQL)
-python -m pytest tests/ -v
+# Suite completa (41 tests: API + UI funcional + anti-DDoS + estrés)
+python -m pytest tests/ -q
 
-# 2) Test de humo contra el servidor levantado (51 comprobaciones)
+# Por bloques
+python -m pytest tests/test_api.py -v            # API (SQLite temporal)
+python -m pytest tests/test_functional_ui.py -v  # funcionales de navegador (Playwright)
+python -m pytest tests/test_ratelimit.py -v      # limitación por IP / anti-DDoS
+python -m pytest tests/test_stress_local.py -v   # estrés local (carga + ráfaga 429)
+
+# Omitir los de estrés (más lentos): markers `ui` y `stress` disponibles
+python -m pytest -m "not stress"
+```
+
+Los tests funcionales levantan su propio servidor Uvicorn con SQLite temporal
+(fixture `servidor_vivo` de `tests/conftest.py`) y recorren home, buscador,
+filtros, ficha, registro/login, carrito, checkout, panel admin y móvil
+(verificando además que no haya errores de JavaScript ni recursos estáticos
+rotos). Requiere Playwright: `python -m pip install playwright` y
+`python -m playwright install chromium`.
+
+### Estrés y anti-DDoS (local y producción)
+
+```powershell
+# Carga sostenida en local (levanta servidor temporal con limitador OFF)
+python scripts/stress_test.py --target local
+
+# Ráfaga anti-DDoS en local (limitador ON: exige 429 + 0x5xx + salud OK)
+python scripts/stress_test.py --target local --ddos
+
+# Contra el despliegue de producción (despierta Render, ~1 min)
+python scripts/stress_test.py --target production
+python scripts/stress_test.py --target production --ddos
+```
+
+El modo `--ddos` falla (exit 1) si no bloquea ninguna petición con `429`,
+si aparece algún `5xx` o si el servicio no responde tras el ataque. En
+local, `tests/test_stress_local.py` hace lo mismo vía pytest.
+
+### Test de humo
+
+```powershell
+# 51 comprobaciones contra el servidor ya levantado
 python scripts/smoke_test.py
+```
 
-# 3) Tests E2E de navegador (requiere: pip install playwright && playwright install chromium)
-python scripts/ui_test.py
+### Tests E2E clásicos de navegador
+
+```powershell
+python scripts/ui_test.py   # versión script (requiere Playwright)
 ```
 
 ---
