@@ -6,6 +6,8 @@ Proyecto completo: **API REST con OAuth2 + JWT (FastAPI · PostgreSQL)** y **fro
 
 Repositorio donde sigo trabajando: https://github.com/CoraimaM/Peluchi.git
 
+Enlace para entrar a la página publicada en Render: https://peluchi-api.onrender.com
+
 ---
 
 ## ✨ Características
