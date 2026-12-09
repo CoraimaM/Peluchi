@@ -230,6 +230,17 @@ def _limitador_activo(base: str) -> str:
         return "desconocido"
 
 
+def _limite_categoria(base: str, ruta: str, metodo: str = "GET",
+                      **kwargs) -> int | None:
+    """Límite (peticiones/min) que anuncia el limitador en la categoría de `ruta`."""
+    try:
+        r = httpx.request(metodo, f"{base}{ruta}", timeout=10, **kwargs)
+        v = r.headers.get("x-ratelimit-limit")
+        return int(v) if v and str(v).isdigit() else None
+    except Exception:
+        return None
+
+
 def _ruta_aleatoria(rng: random.Random) -> tuple[str, str]:
     peso_total = sum(w for w, _, _ in ESCENARIO)
     sorteo = rng.uniform(0, peso_total)
@@ -387,6 +398,9 @@ def informar_rafaga(res: Resultado, burbuja: int, salud_ok: bool) -> int:
                        "el servidor NO está limitando peticiones (expuesto a DDoS)")
     if res.error_servidor:
         motivos.append(f"{res.error_servidor} respuestas 5xx durante la ráfaga")
+    if res.error_red / total > 0.10:
+        motivos.append(f"{res.error_red} fallos de red "
+                       f"({100 * res.error_red / total:.0f} %) durante la ráfaga")
     if not salud_ok:
         motivos.append("el servidor no responde después del ataque")
 
@@ -418,7 +432,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--ddos", action="store_true",
                    help="modo ráfaga anti-DDoS en lugar de carga sostenida")
     p.add_argument("--burst", type=int, default=None,
-                   help="peticiones de la ráfaga (local: 300 · producción: 120)")
+                   help="peticiones de la ráfaga; por defecto se ajusta al "
+                        "límite del servidor para garantizar los 429")
     p.add_argument("--keep-rate-limit", action="store_true",
                    help="al levantar el servidor local, mantener el limitador "
                         "(por defecto se desactiva para medir capacidad cruda)")
@@ -427,7 +442,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--max-p95", type=float, default=None,
                    help="umbral de latencia p95 en ms (local: 1500 · prod: 5000)")
     p.add_argument("--json", default=None, help="ruta para guardar el informe JSON")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    args.burst_manual = args.burst is not None
+    return args
 
 
 def _aplicar_defaults(args: argparse.Namespace) -> None:
@@ -474,6 +491,20 @@ def main(argv=None) -> int:
             print(f"  Servidor temporal listo: {args.base}")
 
         print(f"  Limitador de peticiones: {_limitador_activo(args.base)}")
+
+        # La ráfaga envía 1/3 de fuerza bruta contra /api/auth/login: si no
+        # supera el límite de la categoría auth no se dispara ningún 429.
+        # Se dimensiona en función del límite real que anuncia el servidor
+        # (la sonda consumirá 1 de esas peticiones, sin importancia).
+        if args.ddos and not args.burst_manual:
+            limite_auth = _limite_categoria(
+                args.base, "/api/auth/login", metodo="POST",
+                data={"username": "sondeo@limite.es", "password": "x"},
+            )
+            if limite_auth:
+                args.burst = min(3 * (limite_auth + 60), 600)
+                print(f"  Ráfaga ajustada al límite de auth ({limite_auth}/min): "
+                      f"{args.burst} peticiones")
 
         # --- Ejecución --------------------------------------------------
         if args.ddos:
