@@ -36,7 +36,7 @@ jobs:
           cache: pip
 
       - name: Instalar dependencias
-        run: python -m pip install -r requirements.txt
+        run: python -m pip install -r requirements.txt pytest-github-actions-annotate-failures
 
       # test_api (16) + test_ratelimit (9) + test_stress_local (2)
       - name: Tests de API, rate limit y estrés
@@ -45,6 +45,8 @@ jobs:
       #Levanta un servidor real en :8000 y ejecuta las 51 comprobaciones
       # de scripts/smoke_test.py (API + páginas del frontend).
       - name: Test de humo (51 comprobaciones)
+        env:
+          DATABASE_URL: sqlite:///./ci_smoke.db   # en CI no hay PostgreSQL
         run: |
           python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 &
           for i in $(seq 1 60); do
@@ -70,7 +72,7 @@ jobs:
       - name: Instalar dependencias
         run: |
           python -m pip install -r requirements.txt
-          python -m pip install playwright
+          python -m pip install playwright pytest-github-actions-annotate-failures
 
       - name: Instalar Chromium (con dependencias del sistema)
         run: python -m playwright install --with-deps chromium

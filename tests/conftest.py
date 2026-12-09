@@ -153,6 +153,10 @@ def page(navegador, servidor, log_errores_js):
     ctx = navegador.new_context(
         viewport={"width": 1366, "height": 900},
         base_url=servidor,
+        # Locale fijo: el frontend formatea precios y fechas según el idioma
+        # del navegador; sin esto los tests dependen del SO (es-ES en local,
+        # en-US en los runners de GitHub Actions).
+        locale="es-ES",
     )
     p = ctx.new_page()
     p.set_default_timeout(15_000)
